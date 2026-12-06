@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fin Terminal — Fundamental Analysis</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="sb-brand">
+      <div class="logo">FT</div>
+      <div><div class="sb-title">Fin Terminal</div><div class="sb-sub">Fundamental Engine</div></div>
+    </div>
+    <div class="sb-search">
+      <div class="sb-search-row">
+        <input id="symInput" type="text" placeholder="NSE Symbol (e.g. TECHM)">
+        <button id="analyzeBtn" class="btn pri" type="button">Go</button>
+      </div>
+      <select id="srcSelect" class="btn" style="width:100%;height:28px;justify-content:flex-start">
+        <option value="nse">Source: Official NSE XBRL</option>
+        <option value="screener">Source: Screener.in</option>
+      </select>
+      <button id="importBtn" class="btn ok" type="button" style="width:100%">Import Scan 007 Picks</button>
+    </div>
+    <div class="s07-box" id="s07Box">
+      <div class="s07-head"><span id="s07Title">Scan 007 Picks</span><button id="fetchAllS07Btn" class="btn ok" style="height:22px;padding:0 8px;font-size:10px" type="button">Fetch All</button></div>
+      <div class="s07-pills" id="s07Pills"></div>
+    </div>
+    <div class="sb-grp">Cached Watchlist (<span id="wlCount">0</span>)</div>
+    <div class="watchlist" id="watchlistBox"></div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <div class="tb-left">
+        <div class="tb-title" id="topTitle">Fin Terminal — Fundamental Analysis</div>
+        <span id="topBadge" class="tag g" style="display:none"></span>
+      </div>
+      <div class="nav-tools">
+        <a id="sourceLink" class="btn" href="#" target="_blank" rel="noopener" style="display:none;text-decoration:none">Source: Screener.in ↗</a>
+        <button id="refreshBtn" class="btn ok" type="button" style="display:none">Refresh Data</button>
+        <button id="backupBtn" class="btn pri" type="button">Backup Notes</button>
+        <button id="restoreBtn" class="btn" type="button">Restore</button>
+        <input id="restoreFile" type="file" accept=".json,application/json" style="display:none">
+      </div>
+    </header>
+
+    <div class="tabs" id="tabBar" style="display:none">
+      <div class="tab active" data-tab="overview">Overview &amp; Red Flags</div>
+      <div class="tab" data-tab="fscore">Piotroski &amp; DuPont</div>
+      <div class="tab" data-tab="finratios">Financial Ratios</div>
+      <div class="tab" data-tab="valuation">Intrinsic Value</div>
+      <div class="tab" data-tab="quarters">Quarterly</div>
+      <div class="tab" data-tab="pl">Annual P&amp;L</div>
+      <div class="tab" data-tab="bs">Balance Sheet &amp; CF</div>
+      <div class="tab" data-tab="ratios">Shareholding</div>
+      <div class="tab" data-tab="announcements">Corporate Announcements</div>
+      <div class="tab" data-tab="peers">Peers</div>
+      <div class="tab" data-tab="crosscheck">NSE vs Screener Audit</div>
+      <div class="tab" data-tab="notes">Notes</div>
+    </div>
+
+    <main class="wrap" id="mainWrap">
+      <div class="empty-hero">
+        <h2>Fundamental &amp; Financial Analysis Terminal</h2>
+        <p>Enter any NSE symbol on the left (such as <b>TECHM</b>, <b>SUNPHARMA</b>, <b>HAL</b>, or <b>OBEROIRLTY</b>) or click <b>Import Scan 007 Picks</b> to analyze financials, red flags, and intrinsic value.</p>
+      </div>
+    </main>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

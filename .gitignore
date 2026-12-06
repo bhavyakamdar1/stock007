@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Fin Terminal local data (personal research: never commit)
+fin_analysis.db
+fin_analysis.db-*
+fin_thesis_state.json
+fin_thesis_state.corrupt-*.json
+*.tmp
+ARCHIVE/
+fin_terminal_config.json
+
+# Launchers generated for this computer on first run
+Fin_Terminal_App.vbs
+Fin_Terminal_App.bat
+Fin_Terminal_App.command
+fin_terminal_app.sh
+
+# Scan 007 files, if its folder is pointed here
+signal_history.csv
+nse_history.db
+ind_nifty500list.csv
