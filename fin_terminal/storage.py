@@ -76,6 +76,30 @@ def load_company_db(symbol):
         conn.close()
 
 
+def company_summary(d, symbol=None, name=None, sector=None, fetched_at=None):
+    """Watchlist / peer-table row for one company payload (scores recomputed with the current rules)."""
+    try:
+        an = analyze_company(d)
+    except Exception:
+        an = d.get("analysis") or {}
+    rt = d.get("ratios") or {}
+    return {
+        "symbol": symbol or d.get("symbol"),
+        "name": name or d.get("name") or symbol,
+        "sector": sector or d.get("sector") or "N/A",
+        "fetched_at": fetched_at or d.get("fetched_at", ""),
+        "source_mode": d.get("source_mode", ""),
+        "price": rt.get("Current Price"),
+        "mcap": rt.get("Market Cap"),
+        "pe": rt.get("Stock P/E"),
+        "roce": rt.get("ROCE"),
+        "roe": rt.get("ROE"),
+        "score": an.get("score", 0),
+        "grade": an.get("grade", "N/A"),
+        "metrics": an.get("peer_metrics", {}),
+    }
+
+
 def list_companies_db():
     conn = _open_db()
     try:
@@ -85,28 +109,7 @@ def list_companies_db():
         out = []
         for sym, name, sector, fetched_at, dj in rows:
             try:
-                d = json.loads(dj)
-                # Recompute so older cached rows use the current scoring rules
-                try:
-                    an = analyze_company(d)
-                except Exception:
-                    an = d.get("analysis") or {}
-                rt = d.get("ratios") or {}
-                out.append({
-                    "symbol": sym,
-                    "name": name,
-                    "sector": sector,
-                    "fetched_at": fetched_at,
-                    "source_mode": d.get("source_mode", ""),
-                    "price": rt.get("Current Price"),
-                    "mcap": rt.get("Market Cap"),
-                    "pe": rt.get("Stock P/E"),
-                    "roce": rt.get("ROCE"),
-                    "roe": rt.get("ROE"),
-                    "score": an.get("score", 0),
-                    "grade": an.get("grade", "N/A"),
-                    "metrics": an.get("peer_metrics", {}),
-                })
+                out.append(company_summary(json.loads(dj), sym, name, sector, fetched_at))
             except Exception:
                 continue
         return out

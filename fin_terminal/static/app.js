@@ -33,7 +33,45 @@
     return score >= 78 ? "g" : (score >= 60 ? "g" : (score >= 45 ? "a" : "r"));
   }
 
+  // ---- Static (GitHub Pages) mode: same UI, data read from pre-built JSON files ----
+  // window.FIN_STATIC is injected by `python -m fin_terminal.publish`; absent when served by the local app.
+  const STATIC = window.FIN_STATIC || null;
+  const NOTES_KEY = "fin_terminal_notes_v1";
+
+  async function fetchJson(path){
+    const r = await fetch(path, {cache: "no-cache"});
+    if(!r.ok) throw Object.assign(new Error("HTTP " + r.status), {status: r.status});
+    return r.json();
+  }
+
+  function addStockHint(sym){
+    return sym + " is not on this site yet. Add it to site/watchlist.txt in the repository" +
+      (STATIC && STATIC.repo ? " (or run the \"Publish site\" workflow with symbols=" + sym + ")" : "") +
+      "; it appears after the next publish.";
+  }
+
+  async function staticApi(url, opts){
+    const u = new URL(url, location.href);
+    const method = ((opts && opts.method) || "GET").toUpperCase();
+    const sym = String(u.searchParams.get("symbol") || "").toUpperCase().replace(/[^A-Z0-9&_-]/g, "");
+    if(u.pathname.endsWith("/api/watchlist")) return fetchJson("data/index.json");
+    if(u.pathname.endsWith("/api/analyze")){
+      if(!sym) throw new Error("Symbol is required.");
+      try { return await fetchJson("data/companies/" + encodeURIComponent(sym) + ".json"); }
+      catch(e){ throw new Error(e.status === 404 ? addStockHint(sym) : "Could not load " + sym + ": " + e.message); }
+    }
+    if(u.pathname.endsWith("/api/thesis")){
+      if(method === "POST"){
+        localStorage.setItem(NOTES_KEY, opts.body);
+        return {ok: true};
+      }
+      try { return JSON.parse(localStorage.getItem(NOTES_KEY) || '{"notes":{}}'); } catch(e){ return {notes: {}}; }
+    }
+    throw new Error("Not available on the website version — run Fin Terminal locally for this.");
+  }
+
   async function api(url, opts){
+    if(STATIC) return staticApi(url, opts);
     const r = await fetch(url, opts);
     let data;
     try { data = await r.json(); } catch(e){ throw new Error("Server returned an invalid response (" + r.status + ")"); }
@@ -939,7 +977,66 @@
     });
   }
 
-  document.getElementById("importBtn").addEventListener("click", async () => {
+  // Website version: parse the user's own signal_history.csv in the browser (never uploaded)
+  function parseCsv(text){
+    const rows = []; let row = [], cell = "", q = false;
+    text = String(text || "").replace(/^\ufeff/, "");
+    for(let i = 0; i < text.length; i++){
+      const c = text[i];
+      if(q){
+        if(c === '"' && text[i + 1] === '"'){ cell += '"'; i++; }
+        else if(c === '"'){ q = false; }
+        else cell += c;
+      } else if(c === '"'){ q = true; }
+      else if(c === ","){ row.push(cell); cell = ""; }
+      else if(c === "\n" || c === "\r"){
+        if(c === "\r" && text[i + 1] === "\n") i++;
+        row.push(cell); rows.push(row); row = []; cell = "";
+      } else cell += c;
+    }
+    if(cell !== "" || row.length){ row.push(cell); rows.push(row); }
+    return rows.filter(r => r.some(x => String(x).trim()));
+  }
+  function activePicksFromCsv(text){
+    const rows = parseCsv(text);
+    if(rows.length < 2) return [];
+    const hdr = rows[0].map(h => h.trim().toLowerCase());
+    const si = hdr.indexOf("symbol") >= 0 ? hdr.indexOf("symbol") : 0;
+    const ti = hdr.indexOf("status");
+    const out = [];
+    rows.slice(1).forEach(r => {
+      if(ti >= 0 && String(r[ti] || "").trim().toUpperCase() !== "ACTIVE") return;
+      const sym = String(r[si] || "").trim().toUpperCase();
+      if(sym && !out.includes(sym)) out.push(sym);
+    });
+    return out;
+  }
+  if(STATIC){
+    const picker = document.createElement("input");
+    picker.type = "file"; picker.accept = ".csv,text/csv"; picker.style.display = "none";
+    document.body.appendChild(picker);
+    picker.addEventListener("change", () => {
+      const f = picker.files && picker.files[0];
+      if(!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        s07Symbols = activePicksFromCsv(rd.result);
+        picker.value = "";
+        if(!s07Symbols.length){ toast("No ACTIVE picks found in that file."); return; }
+        renderS07Pills();
+        const have = new Set(watchlist.map(w => w.symbol));
+        const missing = s07Symbols.filter(x => !have.has(x));
+        toast("Loaded " + s07Symbols.length + " picks (" + (s07Symbols.length - missing.length) + " published on this site)." +
+          (missing.length ? " Not yet published: " + missing.join(", ") : ""));
+      };
+      rd.readAsText(f);
+    });
+    document.getElementById("importBtn").textContent = "Import Scan 007 Picks (CSV)";
+    document.getElementById("importBtn").title = "Choose your signal_history.csv — it is read in this browser and never uploaded";
+    document.getElementById("importBtn").addEventListener("click", () => picker.click());
+  }
+
+  if(!STATIC) document.getElementById("importBtn").addEventListener("click", async () => {
     try {
       const res = await api("/api/import_scan007");
       if(!res.symbols || !res.symbols.length){
@@ -1016,7 +1113,23 @@
     rd.readAsText(f);
   });
 
+  async function initStaticSite(){
+    document.body.classList.add("static-site");
+    const box = document.getElementById("siteInfo");
+    const wfUrl = STATIC.repo ? "https://github.com/" + STATIC.repo + "/actions/workflows/publish-site.yml" : "";
+    let st = {};
+    try { st = await fetchJson("data/status.json"); } catch(e){}
+    const failed = Object.keys(st.errors || {});
+    box.innerHTML =
+      '<div>Published data · ' + esc(st.generated_at || "unknown date") + '</div>' +
+      '<div>Notes are saved in this browser only — use Backup Notes.</div>' +
+      (failed.length ? '<div class="am">Last refresh failed for: ' + esc(failed.join(", ")) + '</div>' : '') +
+      (wfUrl ? '<a href="' + esc(safeUrl(wfUrl)) + '" target="_blank" rel="noopener">Add stocks / refresh ↗</a>' : '');
+    box.style.display = "block";
+  }
+
   (async () => {
+    if(STATIC) await initStaticSite();
     try { thesisState = await api("/api/thesis"); } catch(e){}
     await loadWatchlist();
     if(watchlist.length) analyzeSymbol(watchlist[0].symbol, false, "auto");
